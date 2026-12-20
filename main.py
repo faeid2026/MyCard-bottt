@@ -56,6 +56,18 @@ async def drain_to_paypal(amount: float, card_data: Dict[str, Any], session: aio
     Usa le chiavi LIVE o SANDBOX in base alle variabili d'ambiente.
     """
     try:
+               # DEBUG: Stampa cosa sta inviando a PayPal
+        print(f"[DEBUG] Client ID: {PAYPAL_CLIENT_ID[:10]}...")
+        print(f"[DEBUG] Secret: {PAYPAL_SECRET[:10]}...")
+        
+        async with session.post(auth_url, data=auth_data, headers=auth_headers) as resp:
+            status = resp.status
+            text = await resp.text()
+            print(f"[DEBUG] Status Code: {status}")
+            print(f"[DEBUG] Response Body: {text}") # Qui vedrai l'errore preciso es: "Invalid credentials" o "Rate limit exceeded"
+            
+            token_data = await resp.json()
+            access_token = token_data.get("access_token") 
         # 1. Ottieni Token OAuth2
         auth_url = "https://api-m.sandbox.paypal.com/v1/oauth2/token" # Nota: Se vuoi produzione vera, cambia questo URL
         auth_data = "grant_type=client_credentials"
